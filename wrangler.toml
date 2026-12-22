@@ -1,0 +1,14 @@
+name = "meetup"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "meetup-db"
+database_id = "4fb2167f-65cc-43ae-be3a-fad56fa4d06b"

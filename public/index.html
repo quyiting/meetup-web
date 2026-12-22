@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>约在哪 · Where to Meet</title>
+<meta name="description" content="2–8 位朋友各自填位置，推荐对大家都公平的聚会地点和时间。">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{
+  --paper:#f6f1e7; --card:#fffdf8; --ink:#1e2a24; --muted:#7a7568;
+  --green:#14532d; --green2:#1b6b3c; --amber:#d97706; --line:#e7ddcb;
+  --soft:#eef4ec; --radius:20px;
+  --shadow:0 2px 6px rgba(60,50,30,.05),0 14px 34px -18px rgba(60,50,30,.22);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);
+  background:
+    radial-gradient(900px 420px at 85% -80px, rgba(217,119,6,.14), transparent 60%),
+    radial-gradient(800px 500px at -10% 10%, rgba(20,83,45,.12), transparent 55%),
+    var(--paper);
+  min-height:100vh}
+.wrap{max-width:720px;margin:0 auto;padding:0 16px 64px}
+.topbar{position:sticky;top:0;z-index:500;backdrop-filter:blur(14px);background:rgba(246,241,231,.82);border-bottom:1px solid rgba(231,221,203,.7)}
+.topbar-in{max-width:720px;margin:0 auto;padding:13px 16px;display:flex;align-items:center;gap:10px}
+.logo{font-family:"Songti SC","Noto Serif SC",serif;font-weight:900;font-size:21px;letter-spacing:.06em;color:var(--green)}
+.logo .pin{color:var(--amber)}
+.logo small{font-family:-apple-system,sans-serif;font-weight:500;font-size:11px;letter-spacing:.18em;color:var(--muted);margin-left:8px;text-transform:uppercase}
+.back{margin-left:auto;background:none;border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:13px;color:var(--muted);cursor:pointer}
+.back:hover{color:var(--green);border-color:var(--green)}
+.hero{padding:44px 4px 8px}
+.hero .eyebrow{font-size:12px;letter-spacing:.32em;color:var(--amber);font-weight:700;margin-bottom:12px}
+.hero h1{font-family:"Songti SC","Noto Serif SC",serif;font-size:40px;line-height:1.25;margin:0 0 12px;font-weight:900}
+.hero h1 em{font-style:normal;color:var(--green);box-shadow:inset 0 -12px 0 rgba(217,119,6,.28)}
+.hero p{color:var(--muted);line-height:1.75;margin:0;font-size:15px}
+.steps{display:flex;gap:10px;margin:26px 0 4px}
+.step{flex:1;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 12px;box-shadow:var(--shadow)}
+.step b{display:block;font-family:"Songti SC","Noto Serif SC",serif;font-size:22px;color:var(--amber);margin-bottom:4px}
+.step span{font-size:13px;color:var(--muted);line-height:1.5}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:22px 20px;margin:18px 0;box-shadow:var(--shadow)}
+.card h2{font-family:"Songti SC","Noto Serif SC",serif;font-size:20px;margin:0 0 6px;font-weight:900}
+.card h2 .no{color:var(--amber);margin-right:8px}
+label.f{display:block;font-size:13px;font-weight:600;color:var(--muted);margin:16px 0 7px;letter-spacing:.04em}
+input[type=text],input[type=date],input[type=time],input[type=number],select,textarea{
+  width:100%;padding:12px 14px;border:1.5px solid var(--line);border-radius:13px;font-size:16px;background:#fff;color:var(--ink);outline:none;transition:border-color .15s, box-shadow .15s}
+input:focus,select:focus,textarea:focus{border-color:var(--green2);box-shadow:0 0 0 4px rgba(27,107,60,.12)}
+.row{display:flex;gap:10px}.row>*{flex:1}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cat{border:1.5px solid var(--line);border-radius:16px;padding:16px 10px;text-align:center;cursor:pointer;background:#fff;transition:all .15s}
+.cat:hover{transform:translateY(-1px)}
+.cat .e{font-size:26px;display:block;margin-bottom:6px}
+.cat.on{border-color:var(--green);background:var(--soft);color:var(--green);font-weight:700;box-shadow:0 8px 20px -12px rgba(20,83,45,.5)}
+.btn{display:block;width:100%;margin-top:20px;padding:15px;border:none;border-radius:15px;cursor:pointer;
+  background:linear-gradient(135deg,var(--green2),var(--green));color:#fdf9ee;font-size:16px;font-weight:700;letter-spacing:.06em;
+  box-shadow:0 12px 24px -12px rgba(20,83,45,.65);transition:transform .12s,opacity .12s}
+.btn:hover{transform:translateY(-1px)}
+.btn:active{transform:none}
+.btn:disabled{opacity:.55;transform:none}
+.btn.ghost{background:#fff;color:var(--green);border:1.5px solid var(--line);box-shadow:none}
+.btn.small{width:auto;margin-top:0;padding:9px 16px;font-size:14px;border-radius:11px}
+.btn.danger{background:#fff;color:#b3261e;border:1.5px solid #f0d4d1;box-shadow:none}
+.hint{font-size:13px;color:var(--muted);line-height:1.65}
+.err{color:#b3261e;font-size:14px;margin-top:10px}
+.code-box{background:linear-gradient(135deg,#173d27,#14532d);color:#f3ecd9;border-radius:18px;padding:22px;text-align:center;margin:16px 0;position:relative;overflow:hidden}
+.code-box:after{content:"";position:absolute;inset:0;background:radial-gradient(300px 140px at 90% 0%,rgba(217,119,6,.35),transparent 60%)}
+.code-box .big{font-family:"Songti SC","Noto Serif SC",serif;font-size:42px;font-weight:900;letter-spacing:.28em;margin:4px 0 2px;position:relative;z-index:1}
+.code-box .hint{color:#cdbf9f;position:relative;z-index:1}
+.room-link{display:flex;justify-content:space-between;align-items:center;padding:15px 4px;border-bottom:1px dashed var(--line);cursor:pointer;font-size:15px}
+.room-link:last-child{border-bottom:none}
+.room-link:hover{color:var(--green)}
+.progress{height:9px;background:#eee5d2;border-radius:99px;overflow:hidden;margin:10px 0 4px}
+.progress .bar{height:100%;background:linear-gradient(90deg,var(--amber),var(--green2));border-radius:99px;transition:width .5s}
+.member{display:flex;align-items:center;gap:12px;padding:12px 2px;border-bottom:1px dashed var(--line)}
+.member:last-child{border-bottom:none}
+.avatar{width:40px;height:40px;flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:16px;box-shadow:0 6px 14px -6px rgba(0,0,0,.35)}
+.member .who{flex:1;min-width:0}
+.member .who b{font-size:15px}
+.member .sub{font-size:13px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tag{display:inline-block;font-size:11px;padding:2px 9px;border-radius:99px;background:#f3ead6;color:#8a6d2f;margin-left:6px;vertical-align:1px;font-weight:600}
+.tag.done{background:var(--soft);color:var(--green2)}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.chip{padding:8px 16px;border:1.5px solid var(--line);border-radius:99px;cursor:pointer;font-size:14px;background:#fff;transition:all .15s}
+.chip:hover{border-color:var(--green2)}
+.chip.on{background:var(--green);border-color:var(--green);color:#fdf9ee;font-weight:600}
+.avail-day{border:1.5px solid var(--line);border-radius:16px;padding:16px;margin:12px 0;background:#fff}
+.avail-day .d{font-weight:700;margin-bottom:12px;font-size:15px}
+.suggest{display:flex;justify-content:space-between;align-items:center;gap:10px;border:1.5px solid var(--line);background:#fff;border-radius:16px;padding:14px 16px;margin:10px 0;cursor:pointer;transition:all .15s}
+.suggest:hover{border-color:var(--green2);transform:translateY(-1px)}
+.suggest .when{font-family:"Songti SC","Noto Serif SC",serif;font-weight:900;font-size:17px}
+.venue{border:1.5px solid var(--line);border-radius:18px;padding:18px;margin:14px 0;background:#fff;position:relative;transition:all .15s}
+.venue:hover{box-shadow:var(--shadow)}
+.venue.top{border-color:var(--green2);background:linear-gradient(180deg,#f4f8f1,#fff 55%)}
+.venue .rank{position:absolute;top:-11px;left:16px;background:var(--amber);color:#fff;font-size:12px;font-weight:800;padding:3px 12px;border-radius:99px;letter-spacing:.08em;box-shadow:0 6px 14px -6px rgba(217,119,6,.8)}
+.venue .name{font-size:17px;font-weight:800;margin:2px 0 5px;padding-right:56px}
+.venue .meta{font-size:13px;color:var(--muted);line-height:1.6}
+.venue .times{margin-top:10px;font-size:13px;background:var(--paper);border-radius:11px;padding:9px 12px;line-height:1.7}
+.venue .maxmin{position:absolute;top:16px;right:16px;text-align:right}
+.venue .maxmin b{font-family:"Songti SC","Noto Serif SC",serif;font-size:24px;color:var(--green)}
+.venue .maxmin span{display:block;font-size:11px;color:var(--muted)}
+.actions{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.vote-btn{flex:1;min-width:76px;padding:10px 6px;border:1.5px solid var(--line);background:#fff;border-radius:12px;cursor:pointer;font-size:14px;transition:all .15s}
+.vote-btn:hover{border-color:var(--green2)}
+.vote-btn.on{background:var(--soft);border-color:var(--green2);color:var(--green);font-weight:700}
+.final-banner{background:linear-gradient(135deg,#173d27,#14532d);color:#f3ecd9;border-radius:var(--radius);padding:24px 22px;margin:18px 0;box-shadow:0 18px 36px -18px rgba(20,83,45,.7);position:relative;overflow:hidden}
+.final-banner:after{content:"";position:absolute;inset:0;background:radial-gradient(340px 160px at 95% 0%,rgba(217,119,6,.4),transparent 60%)}
+.final-banner>*{position:relative;z-index:1}
+.final-banner .k{font-size:12px;letter-spacing:.3em;color:#d8c690;font-weight:700}
+.final-banner .v{font-family:"Songti SC","Noto Serif SC",serif;font-size:28px;font-weight:900;margin:8px 0 4px}
+.final-banner .t{font-size:15px;color:#e6dcc0}
+#map{height:280px;border-radius:16px;margin:12px 0;border:1px solid var(--line);z-index:0}
+.search-results{border:1.5px solid var(--line);border-radius:14px;overflow:hidden;margin-top:8px;background:#fff}
+.search-results .item{padding:13px 15px;border-bottom:1px solid #f0e8d8;cursor:pointer;font-size:14px;line-height:1.5}
+.search-results .item:last-child{border-bottom:none}
+.search-results .item:hover{background:var(--soft)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--amber);margin-right:6px}
+.toast{position:fixed;left:50%;bottom:34px;transform:translateX(-50%) translateY(16px);background:#1e2a24;color:#f6f1e7;
+  padding:13px 24px;border-radius:99px;font-size:14px;opacity:0;pointer-events:none;transition:all .25s;z-index:2000;box-shadow:0 16px 34px -12px rgba(0,0,0,.45);max-width:88vw;text-align:center}
+.toast.show{opacity:1;transform:translateX(-50%)}
+@media(max-width:560px){.hero h1{font-size:33px}.steps{flex-direction:row}.step span{font-size:12px}.card{padding:19px 16px}}
+
+.progress i{display:block;height:100%;background:linear-gradient(90deg,var(--amber),var(--green2));border-radius:99px;transition:width .5s}
+.bars{margin-top:12px;background:var(--paper);border-radius:13px;padding:12px 14px}
+.bar-row{display:flex;align-items:center;gap:9px;margin:7px 0;font-size:13px}
+.bar-row .who-name{width:52px;flex:none;text-align:right;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar-track{flex:1;height:12px;background:#ece2cd;border-radius:99px;overflow:hidden}
+.bar-fill{height:100%;border-radius:99px;transition:width .6s}
+.bar-row .mins{width:64px;flex:none;font-weight:700}
+.bar-row .mins small{color:var(--muted);font-weight:400}
+.venue-pin{background:var(--amber);color:#fff;font-weight:800;font-size:13px;width:26px;height:26px;border-radius:50% 50% 50% 4px;transform:rotate(-45deg);display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 6px 14px -4px rgba(0,0,0,.4)}
+.venue-pin span{transform:rotate(45deg)}
+.venue-pin.first{background:var(--green)}
+.map-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:8px}
+.final-banner .meta-line{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.final-banner .pill{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);padding:6px 14px;border-radius:99px;font-size:13px}
+
+.avatar-picker{display:flex;align-items:center;gap:14px;margin-top:4px}
+.avatar-preview{width:56px;height:56px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:28px;color:#fff;box-shadow:0 10px 22px -10px rgba(0,0,0,.4);flex:none}
+.emoji-row{display:flex;gap:6px;flex-wrap:wrap}
+.emoji-opt{width:38px;height:38px;border-radius:12px;border:1.5px solid var(--line);background:#fff;font-size:20px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.emoji-opt.on{border-color:var(--green);background:var(--soft)}
+.color-row{display:flex;gap:7px;margin-top:8px}
+.color-opt{width:26px;height:26px;border-radius:50%;cursor:pointer;border:2px solid #fff;box-shadow:0 0 0 1.5px var(--line)}
+.color-opt.on{box-shadow:0 0 0 2.5px var(--green)}
+.profile-bar{display:flex;align-items:center;gap:12px}
+
+.modal-mask{position:fixed;inset:0;background:rgba(30,42,36,.45);backdrop-filter:blur(4px);z-index:1500;display:flex;align-items:flex-end;justify-content:center}
+.modal{background:var(--card);width:100%;max-width:480px;border-radius:24px 24px 0 0;padding:26px 24px 34px;box-shadow:0 -18px 50px rgba(0,0,0,.25)}
+@media(min-width:640px){.modal-mask{align-items:center}.modal{border-radius:24px}}
+.modal h2{font-family:"Songti SC","Noto Serif SC",serif;margin:0 0 4px;font-size:24px}
+.auth-tabs{display:flex;gap:8px;margin:16px 0 4px}
+.user-chip{display:flex;align-items:center;gap:8px;margin-left:auto;background:#fff;border:1.5px solid var(--line);border-radius:99px;padding:5px 14px 5px 6px;cursor:pointer;font-size:14px;font-weight:600}
+.user-chip .avatar{width:28px;height:28px;font-size:15px}
+.login-btn{margin-left:auto;background:var(--green);color:#fdf9ee;border:none;border-radius:99px;padding:8px 18px;font-size:14px;font-weight:700;cursor:pointer}
+</style>
+</head>
+<body>
+<div class="topbar"><div class="topbar-in" id="topbar"></div></div><div class="wrap" id="app"></div>
+<div class="toast" id="toast"></div><div id="modal-root"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const CATEGORIES = { food:'🍽 吃饭', cinema:'🎬 电影', coffee:'☕ 咖啡', fun:'🎤 娱乐' }
+const TRANSPORTS = { transit:'公交地铁', driving:'开车', walking:'步行', bicycle:'骑行' }
+const COLORS = ['#3675ff','#fa6e52','#8d6bff','#20b891','#e19a35','#e85b98','#4895d8','#74829d']
+const $ = (s, el=document) => el.querySelector(s)
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const AVATAR_COLORS = ['#1b6b3c','#d97706','#9a3412','#365314','#7c2d12','#166534','#b45309','#3f6212']
+const profile = {
+  get() { try { return JSON.parse(localStorage.getItem('meetup_profile') || '{}') } catch { return {} } },
+  set(patch) { localStorage.setItem('meetup_profile', JSON.stringify({ ...this.get(), ...patch })) }
+}
+const AVATAR_EMOJIS = ['🦊','🐼','🐱','🐶','🦁','🐸','🐰','🦉','🌸','🍊','⚡','🎧']
+const memberColorOf = (m, i) => m.avatarColor || AVATAR_COLORS[i % AVATAR_COLORS.length]
+const avatar = (m, i) => `<span class="avatar" style="background:${memberColorOf(m, i)}">${m.avatarEmoji ? esc(m.avatarEmoji) : esc(String(m.name||'?').trim().slice(0,1))}</span>`
+
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.style.display='block'; setTimeout(()=>t.style.display='none', 2600) }
+
+// 本机保存的房间凭证：{ CODE: {memberToken, ownerToken, title} }
+const store = {
+  all() { try { return JSON.parse(localStorage.getItem('meetup_rooms') || '{}') } catch { return {} } },
+  get(code) { return this.all()[code] || {} },
+  set(code, patch) { const a = this.all(); a[code] = { ...a[code], ...patch }; localStorage.setItem('meetup_rooms', JSON.stringify(a)) }
+}
+
+const session = {
+  get token() { return localStorage.getItem('meetup_session') || '' },
+  get user() { try { return JSON.parse(localStorage.getItem('meetup_user') || 'null') } catch { return null } },
+  set(token, user) { localStorage.setItem('meetup_session', token); localStorage.setItem('meetup_user', JSON.stringify(user)) },
+  clear() { localStorage.removeItem('meetup_session'); localStorage.removeItem('meetup_user') }
+}
+async function api(path, { method='GET', body, code } = {}) {
+  const cred = code ? store.get(code) : {}
+  const res = await fetch(path, {
+    method,
+    headers: { 'content-type':'application/json',
+      ...(session.token ? {'x-session-token': session.token} : {}),
+      ...(cred.memberToken ? {'x-member-token': cred.memberToken} : {}),
+      ...(cred.ownerToken ? {'x-owner-token': cred.ownerToken} : {}) },
+    body: body ? JSON.stringify(body) : undefined
+  })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok || data.ok === false) throw new Error(data.message || '请求失败，请重试')
+  return data
+}
+
+const todayStr = (offset=0) => { const d = new Date(Date.now() + offset*864e5); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0') }
+const fmtDate = (s) => { const d = new Date(s+'T00:00:00'); return (d.getMonth()+1)+'月'+d.getDate()+'日 周'+'日一二三四五六'[d.getDay()] }
+
+// ---------- 首页 ----------
+function renderTop(showBack) {
+  const u = session.user
+  $('#topbar').innerHTML = `<span class="logo"><span class="pin">📍</span>约在哪<small>Where to Meet</small></span>
+    ${showBack ? '<button class="back" onclick="location.hash=\'#\'">← 首页</button>' : ''}
+    ${u ? `<button class="user-chip" id="user-chip" ${showBack ? 'style="margin-left:10px"' : ''}><span class="avatar" style="background:${u.avatarColor || AVATAR_COLORS[0]}">${esc(u.avatarEmoji || (u.displayName || u.username).slice(0,1))}</span>${esc(u.displayName || u.username)}</button>`
+        : `<button class="login-btn" id="login-btn" ${showBack ? 'style="margin-left:10px"' : ''}>登录</button>`}`
+  const lb = $('#login-btn'); if (lb) lb.onclick = () => openAuth('login')
+  const uc = $('#user-chip'); if (uc) uc.onclick = openAccount
+}
+
+function openAuth(tab = 'login') {
+  const root = $('#modal-root')
+  const prof = profile.get()
+  root.innerHTML = `<div class="modal-mask" id="auth-mask"><div class="modal">
+    <h2>${tab === 'login' ? '欢迎回来' : '创建账号'}</h2>
+    <p class="hint">登录后换手机也能找回你的聚会和身份。不登录也能用，身份只存在这台设备上。</p>
+    <div class="auth-tabs">
+      <span class="chip ${tab==='login'?'on':''}" data-tab="login">登录</span>
+      <span class="chip ${tab==='register'?'on':''}" data-tab="register">注册</span>
+    </div>
+    <label class="f">用户名</label>
+    <input type="text" id="auth-username" maxlength="20" placeholder="3–20 位，字母/数字/中文" autocomplete="username">
+    <label class="f">密码</label>
+    <input type="password" id="auth-password" placeholder="至少 8 位" autocomplete="${tab==='login'?'current-password':'new-password'}"
+      style="width:100%;padding:12px 14px;border:1.5px solid var(--line);border-radius:13px;font-size:16px;background:#fff;outline:none">
+    ${tab==='register' ? '<p class="hint" style="margin-top:10px">没有邮箱找回，密码请记牢。注册时会带上你现在的昵称和头像。</p>' : ''}
+    <p class="err" id="auth-err" style="display:none"></p>
+    <button class="btn" id="auth-go">${tab === 'login' ? '登录' : '注册并登录'}</button>
+    <button class="btn ghost" id="auth-cancel">先不登录，游客继续</button>
+  </div></div>`
+  $('#auth-mask').onclick = (e) => { if (e.target.id === 'auth-mask') root.innerHTML = '' }
+  $('#auth-cancel').onclick = () => root.innerHTML = ''
+  root.querySelectorAll('[data-tab]').forEach(c => c.onclick = () => openAuth(c.dataset.tab))
+  $('#auth-go').onclick = async () => {
+    const err = $('#auth-err'); err.style.display = 'none'
+    try {
+      $('#auth-go').disabled = true
+      const data = await api('/api/auth/' + tab, { method: 'POST', body: {
+        username: $('#auth-username').value.trim(), password: $('#auth-password').value,
+        displayName: prof.name || '', avatarEmoji: prof.avatarEmoji || '', avatarColor: prof.avatarColor || '' } })
+      session.set(data.sessionToken, data.user)
+      if (data.user.displayName) profile.set({ name: data.user.displayName, avatarEmoji: data.user.avatarEmoji, avatarColor: data.user.avatarColor })
+      // 把这台设备已有的聚会身份绑到账号
+      const rooms = Object.entries(store.all()).map(([code, v]) => ({ code, memberToken: v.memberToken || '', ownerToken: v.ownerToken || '' }))
+      if (rooms.length) await api('/api/auth/link', { method: 'POST', body: { rooms } }).catch(() => {})
+      root.innerHTML = ''
+      toast('登录成功 🎉')
+      route()
+    } catch (e) { err.textContent = e.message; err.style.display = 'block'; $('#auth-go').disabled = false }
+  }
+}
+
+function openAccount() {
+  const u = session.user; if (!u) return openAuth('login')
+  const root = $('#modal-root')
+  root.innerHTML = `<div class="modal-mask" id="auth-mask"><div class="modal">
+    <div class="profile-bar"><span class="avatar" style="background:${u.avatarColor || AVATAR_COLORS[0]};width:56px;height:56px;font-size:28px">${esc(u.avatarEmoji || (u.displayName || u.username).slice(0,1))}</span>
+      <div><h2 style="margin:0">${esc(u.displayName || u.username)}</h2><p class="hint" style="margin:2px 0 0">账号 @${esc(u.username)} · 聚会和身份跨设备同步</p></div></div>
+    <button class="btn ghost" id="auth-logout">退出登录</button>
+    <button class="btn ghost" id="auth-cancel">关闭</button>
+  </div></div>`
+  $('#auth-mask').onclick = (e) => { if (e.target.id === 'auth-mask') root.innerHTML = '' }
+  $('#auth-cancel').onclick = () => root.innerHTML = ''
+  $('#auth-logout').onclick = async () => {
+    await api('/api/auth/logout', { method: 'POST', body: {} }).catch(() => {})
+    session.clear(); root.innerHTML = ''; toast('已退出登录'); route()
+  }
+}
+function renderHome() {
+  renderTop(false)
+  stopPolling()
+  let mine = Object.entries(store.all()).reverse()
+  if (session.token) {
+    api('/api/auth/my-rooms').then(data => {
+      const known = new Set(mine.map(([c]) => c))
+      const extra = (data.rooms || []).filter(r => !known.has(r.code))
+      extra.forEach(r => store.set(r.code, { title: r.title }))
+      if (extra.length && !location.hash) renderHome()
+    }).catch(() => {})
+  }
+  $('#app').innerHTML = `
+    <header class="hero"><div class="eyebrow">WHERE TO MEET</div><h1>约在哪？<br>让每个人都<em>少走一点</em>。</h1><p>朋友各自填出发位置，推荐对大家通勤都公平的聚会地点和时间。发个链接就能拉人，不用注册。</p></header>
+    <div class="steps">
+      <div class="step"><b>壹</b><span>建聚会<br>拿分享链接</span></div>
+      <div class="step"><b>贰</b><span>朋友填位置<br>和可用时间</span></div>
+      <div class="step"><b>叁</b><span>自动推荐<br>投票定方案</span></div>
+    </div>
+    ${profile.get().name ? `<div class="card profile-bar"><span class="avatar" style="background:${profile.get().avatarColor || AVATAR_COLORS[0]};width:48px;height:48px;font-size:24px">${esc(profile.get().avatarEmoji || profile.get().name.slice(0,1))}</span>
+      <div><b>${esc(profile.get().name)}</b><div class="hint">${session.user ? '已登录，换设备也能找回你的聚会。' : '这是你在这台设备上的身份，登录后换设备也能找回。'}</div></div></div>` : ''}
+    <div class="card">
+      <h2>发起聚会</h2>
+      <label class="f">聚会名称</label>
+      <input type="text" id="c-title" placeholder="比如：周六老同学聚餐" maxlength="40">
+      <label class="f">聚会类型</label>
+      <div class="chips" id="c-cat">${Object.entries(CATEGORIES).map(([k,v],i)=>`<span class="chip ${i===0?'on':''}" data-v="${k}">${v}</span>`).join('')}</div>
+      <label class="f">候选日期（最多 3 个，大家逐天填可用时间）</label>
+      <div class="row"><input type="date" id="c-d1" value="${todayStr(1)}"><input type="date" id="c-d2"><input type="date" id="c-d3"></div>
+      <div class="row">
+        <div><label class="f">聚会时长</label><select id="c-dur"><option value="1">1 小时</option><option value="2" selected>2 小时</option><option value="3">3 小时</option></select></div>
+        <div><label class="f">预计人数（含自己，可不填）</label><input type="number" id="c-count" min="2" max="8" placeholder="不确定"></div>
+      </div>
+      <label class="f">地点偏好（可选，比如：安静、有包间、好停车）</label>
+      <input type="text" id="c-pref" maxlength="60" placeholder="没有可不填">
+      <label class="f">房间保留期限</label>
+      <select id="c-retention"><option value="1">1 小时</option><option value="24">1 天</option><option value="168">7 天</option><option value="720" selected>30 天</option></select>
+      <button class="btn" id="c-go">创建聚会，拿分享链接</button>
+      <div class="err" id="c-err"></div>
+    </div>
+    <div class="card">
+      <h2>用聚会码加入</h2>
+      <div class="row"><input type="text" id="j-code" placeholder="6 位聚会码" maxlength="6" style="text-transform:uppercase"><button class="btn small" id="j-go" style="flex:none;padding:11px 20px">进入</button></div>
+      <div class="err" id="j-err"></div>
+    </div>
+    ${mine.length ? `<div class="card"><h2>我参与的聚会</h2>
+      <div class="chips" id="home-filter" style="margin-bottom:6px">${[['all','全部'],['todo','待填写'],['negotiating','协商中'],['confirmed','已确定'],['ended','已结束']].map(([k,v],i)=>`<span class="chip ${i===0?'on':''}" data-v="${k}">${v}</span>`).join('')}</div>
+      <div id="my-rooms">${mine.map(([code,v])=>`
+      <div class="room-link" data-code="${code}"><span>${esc(v.title || '聚会')} <span class="hint">· ${code}</span> <span class="tag room-status">…</span></span><span>›</span></div>`).join('')}</div>
+      <p class="hint" id="my-rooms-empty" style="display:none">这个状态下没有聚会。</p></div>` : ''}
+    <p class="hint" style="text-align:center">地点数据来自高德/OpenStreetMap；房间 30 天后过期，位置只用于本次推荐。</p>`
+  let cat = 'food'
+  $('#c-cat').onclick = (e) => { const chip = e.target.closest('.chip'); if (!chip) return; cat = chip.dataset.v; [...$('#c-cat').children].forEach(c=>c.classList.toggle('on', c===chip)) }
+  $('#c-go').onclick = async () => {
+    const err = $('#c-err'); err.style.display='none'
+    const dates = [$('#c-d1').value, $('#c-d2').value, $('#c-d3').value].filter(Boolean)
+    try {
+      $('#c-go').disabled = true; $('#c-go').textContent = '创建中…'
+      const data = await api('/api/rooms', { method:'POST', body: {
+        title: $('#c-title').value.trim(), category: cat, candidateDates: dates,
+        durationHours: Number($('#c-dur').value), expectedCount: Number($('#c-count').value) || 0, preferenceText: $('#c-pref').value.trim(), retentionHours: Number($('#c-retention').value) } })
+      store.set(data.code, { ownerToken: data.ownerToken, title: data.room.title })
+      location.hash = '#r=' + data.code
+    } catch (e) { err.textContent = e.message; err.style.display='block'; $('#c-go').disabled=false; $('#c-go').textContent='创建聚会，拿分享链接' }
+  }
+  $('#j-go').onclick = () => {
+    const code = $('#j-code').value.trim().toUpperCase()
+    if (code.length !== 6) { const err=$('#j-err'); err.textContent='请输入 6 位聚会码'; err.style.display='block'; return }
+    location.hash = '#r=' + code
+  }
+  document.querySelectorAll('.room-link').forEach(el => el.onclick = () => location.hash = '#r=' + el.dataset.code)
+  // 拉每个房间状态做筛选（待填写=我还没填时间；已确定=方案齐全）
+  if (mine.length) {
+    const statusOf = (room) => {
+      if (room.ended) return ['ended', '已结束']
+      if (room.final && room.final.venueName && room.final.date && room.final.time) return ['confirmed', '已确定']
+      const my = (room.members || []).find(m => m.id === room.viewerMemberId)
+      if (my && !room.candidateDates.every(d => (my.availabilityByDate||{})[d] || (my.unavailableDates||[]).includes(d))) return ['todo', '待填写']
+      return ['negotiating', '协商中']
+    }
+    mine.forEach(async ([code]) => {
+      try {
+        const data = await api('/api/rooms/' + code, { code })
+        const el = document.querySelector(`.room-link[data-code="${code}"]`)
+        if (!el) return
+        const [key, label] = statusOf(data.room)
+        el.dataset.status = key
+        el.querySelector('.room-status').textContent = label
+      } catch { const el = document.querySelector(`.room-link[data-code="${code}"]`); if (el) el.querySelector('.room-status').textContent = '已过期' }
+    })
+    $('#home-filter').onclick = (e) => {
+      const chip = e.target.closest('.chip'); if (!chip) return
+      ;[...$('#home-filter').children].forEach(c => c.classList.toggle('on', c === chip))
+      let visible = 0
+      document.querySelectorAll('.room-link').forEach(el => {
+        const show = chip.dataset.v === 'all' || el.dataset.status === chip.dataset.v
+        el.style.display = show ? '' : 'none'
+        if (show) visible++
+      })
+      $('#my-rooms-empty').style.display = visible ? 'none' : ''
+    }
+  }
+}
+
+// ---------- 房间页 ----------
+let room = null, roomCode = '', map = null, markers = [], pollTimer = null
+let picked = null // 选点 {latitude, longitude, locationName}
+let goal = 'max'
+
+function stopPolling() { if (pollTimer) { clearInterval(pollTimer); pollTimer = null } }
+
+async function loadRoom(code, first=false) {
+  roomCode = code
+  try {
+    const data = await api('/api/rooms/' + code, { code })
+    room = data.room
+    store.set(code, { title: room.title })
+    renderRoom(first)
+  } catch (e) {
+    stopPolling(); renderTop(true)
+    $('#app').innerHTML = `
+      <div class="card"><h2>进不去这个聚会</h2><p class="hint">${esc(e.message)}</p></div>`
+  }
+}
+
+function memberColor(m) { const i = room.members.findIndex(x => x.id === m.id); return COLORS[Math.max(0,i) % COLORS.length] }
+function me() { return room.members?.find(m => m.id === room.viewerMemberId) }
+
+function renderRoom(first=false) {
+  const joined = room.joined
+  const myMember = joined ? me() : null
+  const shareUrl = location.origin + location.pathname + '#r=' + roomCode
+  const filled = joined ? room.members.length : room.memberCount
+  const total = room.expectedCount || 0
+  const final = room.final
+  const activeId = document.activeElement && document.activeElement.id
+  const formState = {}
+  if (!first && activeId) formState[activeId] = document.activeElement.value
+
+  renderTop(true)
+  $('#app').innerHTML = `
+    ${final && final.venueName ? `<div class="final-banner"><div class="k">🎉 方案已定</div>
+      <div class="v">${esc(final.venueName)}</div>
+      <div class="t">${final.date ? fmtDate(final.date) : ''} ${final.time || ''}</div>
+      <div class="meta-line">
+        ${final.date && final.time ? `<span class="pill" id="countdown">⏳ 计算中…</span>` : ''}
+        <span class="pill" id="weather" style="display:none"></span>
+        ${final.latitude ? `<a class="pill" style="color:#f3ecd9;text-decoration:none" target="_blank" href="https://uri.amap.com/marker?position=${final.longitude},${final.latitude}&name=${encodeURIComponent(final.venueName)}">🧭 高德导航 ›</a>` : ''}
+      </div>
+    </div>` : ''}
+    <div class="card">
+      <h2 style="margin-bottom:4px">${esc(room.title)} <span class="tag">${CATEGORIES[room.category] || ''}</span></h2>
+      <div class="hint">${room.candidateDates.map(fmtDate).join(' / ')} · 约 ${room.durationHours} 小时 · 聚会码 <b>${roomCode}</b></div>
+      ${total ? `<div class="progress"><i style="width:${Math.min(100, filled/total*100)}%"></i></div><div class="hint">已提交位置 ${filled} / 预计 ${total} 人</div>`
+              : `<div class="hint" style="margin-top:6px">已提交位置 ${filled} 人${filled < 2 ? '，满 2 人就能生成推荐' : ''}</div>`}
+      <div class="row" style="margin-top:12px">
+        <button class="btn small ghost" id="copy-link" style="flex:1">复制分享链接</button>
+        <button class="btn small ghost" id="copy-code" style="flex:1">复制聚会码</button>
+      </div>
+    </div>
+    ${room.ended ? `<div class="card" style="text-align:center"><b>这个聚会已结束</b><div class="hint">方案和成员信息保留查看，不能再修改。想再聚一次，点下面「再约一次」。</div></div>` : ''}
+    ${joined && final && final.venueName && final.date && final.time ? attendanceHtml() : ''}
+    ${joined ? `<div class="card"><h2>成员（${room.members.length}）</h2>
+      ${room.members.map((m, mi) => `<div class="member">${avatar(m, mi)}<div class="who"><b>${esc(m.name)}</b>${m.id===room.viewerMemberId?'（我）':''}<div class="sub">${esc(m.locationName || '已选位置')} · ${TRANSPORTS[m.transport]||''}${m.budget?` · 预算 ¥${m.budget}`:''}</div></div>
+        ${(room.attendance||{})[m.id] ? `<span class="tag ${room.attendance[m.id]==='yes'?'done':''}">${{yes:'参加',maybe:'待定',no:'不参加'}[room.attendance[m.id]]}</span>`
+          : room.candidateDates.every(d => (m.availabilityByDate||{})[d] || (m.unavailableDates||[]).includes(d)) ? '<span class="tag done">时间已填</span>' : '<span class="tag">时间待填</span>'}
+      </div>`).join('')}
+    </div>
+    <div class="card"><div id="map"></div><div class="map-legend"><span>● 成员位置</span><span>📍 编号 = 推荐排名</span><span>┄ 虚线 = 到首选地点的方向</span></div>
+      <p class="hint" style="margin:8px 0 0">点地图可以选你的出发位置（或手动添加地点时选点）。</p></div>` : ''}
+    ${room.ended ? '' : `<div class="card" id="join-card">
+      <h2>${myMember ? '我的出发信息' : '加入这个聚会'}</h2>
+      ${!joined ? '<p class="hint">填完名字和出发位置就能参与推荐，位置只对已加入成员可见。</p>' : ''}
+      <label class="f">你的名字</label>
+      <input type="text" id="m-name" maxlength="12" placeholder="朋友怎么称呼你" value="${esc(myMember?.name || profile.get().name || '')}">
+      <label class="f">选个头像（会记住，下次自动带上）</label>
+      <div class="avatar-picker">
+        <span class="avatar-preview" id="m-avatar-preview"></span>
+        <div>
+          <div class="emoji-row" id="m-emojis">${AVATAR_EMOJIS.map(e=>`<button type="button" class="emoji-opt" data-e="${e}">${e}</button>`).join('')}</div>
+          <div class="color-row" id="m-colors">${AVATAR_COLORS.map(c=>`<span class="color-opt" data-c="${c}" style="background:${c}"></span>`).join('')}</div>
+        </div>
+      </div>
+      <label class="f">出发位置</label>
+      <div class="row"><input type="text" id="m-search" placeholder="搜地址/小区/地铁站" style="flex:2">
+        <button class="btn small ghost" id="m-locate" style="flex:1">📍 当前位置</button></div>
+      <div class="search-results" id="m-results"></div>
+      <div class="hint" id="m-picked" style="margin-top:8px">${picked ? '已选：' + esc(picked.locationName) : myMember ? '当前：' + esc(myMember.locationName || '已选位置') + '（重新选点可修改）' : '还没选位置：搜地址、点上方地图，或用当前位置'}</div>
+      <div class="row">
+        <div><label class="f">交通方式</label><select id="m-transport">${Object.entries(TRANSPORTS).map(([k,v])=>`<option value="${k}" ${myMember?.transport===k?'selected':''}>${v}</option>`).join('')}</select></div>
+        <div><label class="f">人均预算（元，可不填）</label><input type="number" id="m-budget" min="0" max="2000" value="${myMember?.budget || ''}" placeholder="不限"></div>
+      </div>
+      <button class="btn" id="m-go">${myMember ? '保存修改' : '加入聚会'}</button>
+      <div class="err" id="m-err"></div>
+    </div>`}
+    ${joined && myMember && !room.ended ? availabilityHtml(myMember) : ''}
+    ${joined ? venuesHtml() : ''}
+    ${joined && !room.ended ? `<div class="card"><h2>手动添加地点</h2>
+      <p class="hint">搜不到你熟悉的店？在地图上点一下选位置，填名字加进候选一起比较。</p>
+      <div class="row"><input type="text" id="n-name" placeholder="地点名称" maxlength="60" style="flex:2">
+      <button class="btn small" id="n-go" style="flex:1">添加</button></div>
+      <div class="err" id="n-err"></div></div>` : ''}
+    ${joined ? manageHtml() : ''}
+  `
+  // 恢复正在输入的内容，避免轮询刷新打断
+  for (const [id, v] of Object.entries(formState)) { const el = document.getElementById(id); if (el) { el.value = v; el.focus() } }
+  bindRoom(shareUrl)
+  if (joined) initMap()
+}
+
+function attendanceHtml() {
+  const att = room.attendance || {}
+  const counts = { yes:0, maybe:0, no:0 }
+  Object.values(att).forEach(v => { if (counts[v] !== undefined) counts[v]++ })
+  const mine = att[room.viewerMemberId]
+  const btn = (v, label) => `<button class="vote-btn ${mine===v?'on':''}" data-attendance="${v}" ${room.ended?'disabled':''}>${label}</button>`
+  return `<div class="card"><h2>确认参加</h2>
+    <p class="hint" style="margin-top:0">方案已定：<b>${esc(room.final.venueName)}</b> · ${fmtDate(room.final.date)} ${room.final.time}<br>
+    目前 ${counts.yes} 人参加 · ${counts.maybe} 人待定 · ${counts.no} 人不参加（共 ${room.members.length} 人）${mine ? '' : '<br>还没确认，点一下告诉大家。方案变更后需要重新确认。'}</p>
+    <div class="row">${btn('yes','✅ 参加')}${btn('maybe','🤔 待定')}${btn('no','❌ 不参加')}</div></div>`
+}
+
+function manageHtml() {
+  return `<div class="card"><h2>聚会管理</h2>
+    <button class="btn ghost" id="repeat-go" style="margin-top:0">🔁 再约一次（同设置新建，日期重置）</button>
+    ${room.viewerIsOwner && !room.ended ? '<button class="btn ghost" id="end-go">结束这个聚会</button>' : ''}
+    ${room.viewerMemberId ? '<button class="btn ghost" id="leave-go">退出聚会（删除我的位置）</button>' : ''}
+    ${room.viewerIsOwner ? '<button class="btn ghost" id="delete-go" style="color:#d33;background:#fdecec">删除这个聚会</button>' : ''}
+  </div>`
+}
+
+function availabilityHtml(myMember) {
+  const sug = room.suggestions || []
+  return `<div class="card"><h2>我的可用时间</h2>
+    ${sug.length ? `<div class="suggest">💡 目前最合适：${sug.map(s=>`<b>${fmtDate(s.date)} ${s.start}–${s.end}</b>（${s.availableCount} 人能来）`).join('；')}</div>` : '<p class="hint">大家填完可用时间后，这里会给出最合适的时间建议。</p>'}
+    ${room.candidateDates.map(date => {
+      const ranges = (myMember.availabilityByDate || {})[date] || []
+      const unavail = (myMember.unavailableDates || []).includes(date)
+      const shown = ranges.length ? ranges : [{ start:'18:00', end:'22:00' }]
+      return `<div class="avail-day" data-date="${date}">
+        <div class="d">${fmtDate(date)} ${unavail ? '<span class="tag">这天没空</span>' : ranges.length ? '<span class="tag done">已填</span>' : ''}</div>
+        <div class="a-ranges">${shown.map(r => `<div class="row a-range" style="margin-bottom:8px"><input type="time" class="a-start" value="${r.start}"><span style="flex:none;align-self:center">到</span><input type="time" class="a-end" value="${r.end}"><button class="btn small ghost a-del" style="flex:none">删</button></div>`).join('')}</div>
+        <button class="btn small ghost a-add" style="margin-bottom:10px">+ 加一段（最多 5 段）</button>
+        <div class="row" style="margin-top:10px">
+          <button class="btn small a-save" style="flex:1">这天这个时段有空</button>
+          <button class="btn small ghost a-unavail" style="flex:1">这天没空</button>
+        </div></div>`
+    }).join('')}
+  </div>`
+}
+
+function venuesHtml() {
+  const venues = room.venues || []
+  const goalChips = [['max','照顾最远的人'],['total','总时间最短'],['spread','大家最接近']]
+  return `<div class="card"><h2>推荐地点</h2>
+    <div class="chips" id="goal-chips">${goalChips.map(([k,v])=>`<span class="chip ${goal===k?'on':''}" data-v="${k}">${v}</span>`).join('')}</div>
+    ${room.ended ? '' : `<button class="btn" id="rec-go" ${room.members.length < 2 ? 'disabled' : ''}>${venues.length ? '重新生成推荐' : '生成推荐地点'}</button>`}
+    <div class="err" id="rec-err"></div>
+    ${room.venueSource ? `<p class="hint">${esc(room.venueSource.label)}${room.preferenceText ? ` · 偏好：${esc(room.preferenceText)}` : ''}</p>` : ''}
+    ${room.venuesStale && venues.length ? '<p class="hint" style="color:var(--orange)">⚠️ 成员有变化，下面的推荐待更新，点「重新生成推荐」刷新。</p>' : ''}
+    ${venues.length >= 2 ? `<p class="hint">首选「${esc(venues[0].name)}」比第二名「${esc(venues[1].name)}」：最远的人 ${venues[0].maxMinutes} vs ${venues[1].maxMinutes} 分钟，合计 ${venues[0].totalMinutes} vs ${venues[1].totalMinutes} 分钟。</p>` : ''}
+    <div style="margin-top:12px">${venues.map((v, i) => {
+      const votes = (room.votes || {})[v.id] || []
+      const voted = votes.includes(room.viewerMemberId)
+      const routes = (room.routes || {})[v.id] || {}
+      return `<div class="venue ${i===0?'top':''}">
+        ${i<3?`<span class="rank">${['首选','第二','第三'][i]}</span>`:''}<div class="maxmin"><b>${v.maxMinutes}</b><span>最远分钟</span></div><div class="name">${esc(v.name)} ${v.source==='manual'?'<span class="tag">成员添加</span>':''}${(v.prefMatches||[]).map(t=>`<span class="tag done">${t}</span>`).join('')}${v.overBudget?'<span class="tag" style="background:#fff4e5;color:var(--orange)">超预算</span>':''}</div>
+        <div class="meta">${esc(v.address || '')}${v.rating ? ` · ⭐${v.rating}` : ''}${v.price ? ` · 人均 ¥${v.price}` : ''}<br>最远 ${v.maxMinutes} 分钟 · 合计 ${v.totalMinutes} 分钟${v.realRouteCount ? ` · <span style="color:var(--green)">真实路线 ${v.realRouteCount}/${room.members.length} 人</span>` : ''}</div>
+        <div class="bars">${room.members.map((m, mi) => { const r = routes[m.id]; const pct = r ? Math.max(6, Math.min(100, r.minutes / 60 * 100)) : 0
+          return `<div class="bar-row"><span class="who-name">${esc(m.name)}</span><span class="bar-track"><span class="bar-fill" style="display:block;width:${pct}%;background:${memberColorOf(m, mi)}"></span></span><span class="mins">${r ? r.minutes + ' 分钟' + (r.real ? '' : '<small> 估算</small>') : '—'}</span></div>` }).join('')}</div>
+        <div class="venue-detail" style="display:none;font-size:13px;color:var(--muted);line-height:1.7;margin-top:6px">
+          ${v.address ? `地址：${esc(v.address)}<br>` : ''}${v.openingText ? `营业时间：${esc(v.openingText)}<br>` : ''}${v.tags ? `类型：${esc(v.tags)}<br>` : ''}坐标：${v.latitude.toFixed(5)}, ${v.longitude.toFixed(5)}
+        </div>
+        <div class="actions">
+          ${room.ended ? `<span class="vote-btn" style="text-align:center">👍 ${votes.length} 票</span>` : `<button class="vote-btn ${voted?'on':''}" data-vote="${v.id}">👍 ${votes.length} 票${voted?'（已投）':''}</button>`}
+          <button class="vote-btn" data-detail>详情</button>
+          <a class="vote-btn" style="text-align:center;text-decoration:none;color:var(--ink)" target="_blank" href="https://uri.amap.com/marker?position=${v.longitude},${v.latitude}&name=${encodeURIComponent(v.name)}">导航</a>
+          ${room.viewerIsOwner && !room.ended ? `<button class="vote-btn" data-final="${v.id}">定这里</button>` : ''}
+          ${v.source==='manual' && !room.ended && (v.addedBy===room.viewerMemberId || room.viewerIsOwner) && room.final?.venueId!==v.id ? `<button class="vote-btn" data-remove-nomination="${v.id}">删除</button>` : ''}
+        </div></div>`
+    }).join('') || '<p class="hint">还没有候选地点。满 2 人提交位置后点「生成推荐地点」。</p>'}</div>
+    ${room.viewerIsOwner && !room.ended && (room.suggestions||[]).length ? `<h3>确定最终时间</h3>
+      <div class="row"><select id="f-date">${room.candidateDates.map(d=>`<option value="${d}" ${room.final?.date===d?'selected':''}>${fmtDate(d)}</option>`).join('')}</select>
+      <input type="time" id="f-time" value="${room.final?.time || room.suggestions[0].start}"></div>
+      <button class="btn ghost" id="f-go">确定时间</button>` : ''}
+  </div>`
+}
+function initMap() {
+  const el = $('#map'); if (!el || typeof L === 'undefined') return
+  const points = room.members.map(m => [m.latitude, m.longitude])
+  const center = points.length ? points[0] : [30.2741, 120.1551]
+  map = L.map('map').setView(center, 12)
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap', maxZoom: 18 }).addTo(map)
+  markers = []
+  room.members.forEach(m => {
+    const mk = L.circleMarker([m.latitude, m.longitude], { radius: 9, color: '#fff', weight: 2, fillColor: memberColorOf(m, room.members.indexOf(m)), fillOpacity: 1 })
+      .addTo(map).bindTooltip(m.name, { permanent: true, direction: 'top' })
+    markers.push(mk)
+  })
+  ;(room.venues || []).slice(0, 5).forEach((v, i) => {
+    const icon = L.divIcon({ className: '', html: `<div class="venue-pin ${i===0?'first':''}"><span>${i+1}</span></div>`, iconSize: [26,26], iconAnchor: [13,24] })
+    const mk = L.marker([v.latitude, v.longitude], { icon }).addTo(map)
+      .bindPopup(`<b>${i===0?'⭐ 首选':'第 ' + (i+1) + ' 名'} · ${esc(v.name)}</b><br>最远 ${v.maxMinutes} 分钟 · 合计 ${v.totalMinutes} 分钟`)
+    markers.push(mk)
+  })
+  // 成员 -> 首选地点虚线
+  const top = (room.venues || [])[0]
+  if (top) room.members.forEach((m, mi) => {
+    L.polyline([[m.latitude, m.longitude], [top.latitude, top.longitude]],
+      { color: memberColorOf(m, mi), weight: 2, dashArray: '5 7', opacity: .75 }).addTo(map)
+  })
+  if (points.length > 1) map.fitBounds(L.latLngBounds([...points, ...(room.venues||[]).slice(0,5).map(v=>[v.latitude,v.longitude])]).pad(0.15))
+  map.on('click', (e) => {
+    picked = { latitude: e.latlng.lat, longitude: e.latlng.lng, locationName: '地图选点 ' + e.latlng.lat.toFixed(4) + ', ' + e.latlng.lng.toFixed(4) }
+    const p = $('#m-picked'); if (p) p.textContent = '已选：' + picked.locationName
+    toast('已选点，填好名字点保存')
+  })
+}
+
+function startCountdownWeather() {
+  const final = room.final
+  const cd = $('#countdown')
+  if (cd && final && final.date && final.time) {
+    const target = new Date(final.date + 'T' + final.time + ':00+08:00').getTime()
+    const tick = () => {
+      const el = $('#countdown'); if (!el) return
+      const diff = target - Date.now()
+      if (diff <= 0) { el.textContent = '🎊 就是现在，出发吧'; return }
+      const d = Math.floor(diff / 86400000), h = Math.floor(diff % 86400000 / 3600000), min = Math.floor(diff % 3600000 / 60000)
+      el.textContent = '⏳ 还有 ' + (d ? d + ' 天 ' : '') + h + ' 小时 ' + min + ' 分钟'
+    }
+    tick(); setInterval(tick, 60000)
+  }
+  const w = $('#weather')
+  if (w && final && final.latitude && final.date) {
+    api(`/api/weather?lat=${final.latitude}&lng=${final.longitude}`).then(data => {
+      const cast = (data.casts || []).find(c => c.date === final.date)
+      const el = $('#weather'); if (!el) return
+      if (cast) {
+        el.textContent = `🌤 ${data.city || ''} ${cast.dayweather} ${cast.nighttemp}~${cast.daytemp}°C`
+        el.style.display = ''
+      }
+    }).catch(() => {})
+  }
+}
+
+function bindRoom(shareUrl) {
+  startCountdownWeather()
+  const copy = async (text, msg) => {
+    try { await navigator.clipboard.writeText(text); toast(msg) }
+    catch { prompt('复制下面内容', text) }
+  }
+  $('#copy-link').onclick = () => copy(shareUrl, '链接已复制，发给朋友吧')
+  $('#copy-code').onclick = () => copy(roomCode, '聚会码已复制')
+
+  // 地址搜索（防抖）
+  let searchTimer = null
+  const searchInput = $('#m-search'), results = $('#m-results')
+  if (searchInput) searchInput.oninput = () => {
+    clearTimeout(searchTimer)
+    const q = searchInput.value.trim()
+    if (q.length < 2) { results.style.display = 'none'; return }
+    searchTimer = setTimeout(async () => {
+      try {
+        const data = await api('/api/geocode?q=' + encodeURIComponent(q))
+        results.innerHTML = data.results.map((r, i) => `<div data-i="${i}">${esc(r.name)}</div>`).join('') || '<div>没搜到，换个关键词或在地图上选点</div>'
+        results.style.display = 'block'
+        results.querySelectorAll('div[data-i]').forEach(div => div.onclick = () => {
+          const r = data.results[Number(div.dataset.i)]
+          picked = { latitude: r.latitude, longitude: r.longitude, locationName: r.name.split(',').slice(0,2).join(' ') }
+          $('#m-picked').textContent = '已选：' + picked.locationName
+          results.style.display = 'none'
+          if (map) map.setView([r.latitude, r.longitude], 14)
+        })
+      } catch (e) { toast(e.message) }
+    }, 450)
+  }
+  const locateBtn = $('#m-locate')
+  if (locateBtn) locateBtn.onclick = () => {
+    if (!navigator.geolocation) { toast('这个浏览器不支持定位，请搜地址或地图选点'); return }
+    locateBtn.textContent = '定位中…'
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        picked = { latitude: pos.coords.latitude, longitude: pos.coords.longitude, locationName: '当前位置' }
+        $('#m-picked').textContent = '已选：当前位置'
+        locateBtn.textContent = '📍 当前位置'
+        if (map) map.setView([picked.latitude, picked.longitude], 14)
+      },
+      () => { locateBtn.textContent = '📍 当前位置'; toast('定位失败，请搜地址或在地图上选点') },
+      { timeout: 10000 })
+  }
+
+  // 头像选择器
+  const my0 = me(), prof0 = profile.get()
+  let selEmoji = my0?.avatarEmoji || prof0.avatarEmoji || AVATAR_EMOJIS[0]
+  let selColor = my0?.avatarColor || prof0.avatarColor || AVATAR_COLORS[0]
+  const paintAvatar = () => {
+    const pv = $('#m-avatar-preview'); if (!pv) return
+    pv.textContent = selEmoji; pv.style.background = selColor
+    document.querySelectorAll('#m-emojis .emoji-opt').forEach(b => b.classList.toggle('on', b.dataset.e === selEmoji))
+    document.querySelectorAll('#m-colors .color-opt').forEach(b => b.classList.toggle('on', b.dataset.c === selColor))
+  }
+  document.querySelectorAll('#m-emojis .emoji-opt').forEach(b => b.onclick = () => { selEmoji = b.dataset.e; paintAvatar() })
+  document.querySelectorAll('#m-colors .color-opt').forEach(b => b.onclick = () => { selColor = b.dataset.c; paintAvatar() })
+  paintAvatar()
+
+  const mGo = $('#m-go'); if (mGo) mGo.onclick = async () => {
+    const err = $('#m-err'); err.style.display = 'none'
+    const myMember = me()
+    const loc = picked || (myMember ? { latitude: myMember.latitude, longitude: myMember.longitude, locationName: myMember.locationName } : null)
+    if (!loc) { err.textContent = '请先选出发位置（搜地址、地图选点或当前位置）'; err.style.display='block'; return }
+    const payload = { name: $('#m-name').value.trim(), ...loc,
+      transport: $('#m-transport').value, budget: Number($('#m-budget').value) || 0,
+      avatarEmoji: selEmoji, avatarColor: selColor }
+    profile.set({ name: payload.name, avatarEmoji: selEmoji, avatarColor: selColor })
+    if (session.token) api('/api/auth/profile', { method: 'POST', body: { displayName: payload.name, avatarEmoji: selEmoji, avatarColor: selColor } })
+      .then(d => session.set(session.token, d.user)).catch(() => {})
+    try {
+      $('#m-go').disabled = true
+      if (myMember) {
+        const data = await api(`/api/rooms/${roomCode}/member`, { method:'POST', body: payload, code: roomCode })
+        room = data.room; picked = null; renderRoom(); toast('已保存，推荐需要重新生成')
+      } else {
+        const data = await api(`/api/rooms/${roomCode}/join`, { method:'POST', body: payload, code: roomCode })
+        store.set(roomCode, { memberToken: data.memberToken, title: room.title })
+        room = data.room; picked = null; renderRoom(); toast(data.autoRecommended ? '加入成功，推荐已自动生成 🎉' : '加入成功 🎉')
+        startPolling()
+      }
+    } catch (e) { err.textContent = e.message; err.style.display='block'; $('#m-go').disabled = false }
+  }
+
+  const bindAvailDel = (day) => day.querySelectorAll('.a-del').forEach(btn => btn.onclick = () => {
+    if (day.querySelectorAll('.a-range').length <= 1) { toast('至少保留一段，或点「这天没空」'); return }
+    btn.closest('.a-range').remove()
+  })
+  document.querySelectorAll('.avail-day').forEach(day => {
+    const date = day.dataset.date
+    const save = async (body) => {
+      try {
+        const data = await api(`/api/rooms/${roomCode}/availability`, { method:'POST', body: { date, ...body }, code: roomCode })
+        room = data.room; renderRoom(); toast('时间已保存')
+      } catch (e) { toast(e.message) }
+    }
+    day.querySelector('.a-save').onclick = () => save({ ranges: [...day.querySelectorAll('.a-range')].map(row => ({ start: row.querySelector('.a-start').value, end: row.querySelector('.a-end').value })) })
+    day.querySelector('.a-add').onclick = () => {
+      const box = day.querySelector('.a-ranges')
+      if (box.children.length >= 5) { toast('每天最多填 5 段'); return }
+      const row = box.children[0].cloneNode(true)
+      row.querySelector('.a-start').value = '12:00'; row.querySelector('.a-end').value = '14:00'
+      box.appendChild(row); bindAvailDel(day)
+    }
+    bindAvailDel(day)
+    day.querySelector('.a-unavail').onclick = () => save({ unavailable: true })
+  })
+
+  const goalChips = $('#goal-chips')
+  if (goalChips) goalChips.onclick = (e) => {
+    const chip = e.target.closest('.chip'); if (!chip) return
+    goal = chip.dataset.v
+    ;[...goalChips.children].forEach(c => c.classList.toggle('on', c === chip))
+  }
+  const recBtn = $('#rec-go')
+  if (recBtn) recBtn.onclick = async () => {
+    const err = $('#rec-err'); err.style.display = 'none'
+    recBtn.disabled = true; recBtn.textContent = '正在搜附近地点…'
+    try {
+      const data = await api(`/api/rooms/${roomCode}/recommend`, { method:'POST', body: { goal }, code: roomCode })
+      room = data.room; renderRoom(); toast('推荐已生成')
+    } catch (e) { err.textContent = e.message; err.style.display='block'; recBtn.disabled=false; recBtn.textContent='生成推荐地点' }
+  }
+  document.querySelectorAll('[data-detail]').forEach(btn => btn.onclick = () => {
+    const d = btn.closest('.venue').querySelector('.venue-detail')
+    d.style.display = d.style.display === 'none' ? '' : 'none'
+  })
+  document.querySelectorAll('[data-vote]').forEach(btn => btn.onclick = async () => {
+    try {
+      const data = await api(`/api/rooms/${roomCode}/vote`, { method:'POST', body: { venueId: btn.dataset.vote }, code: roomCode })
+      room = data.room; renderRoom()
+    } catch (e) { toast(e.message) }
+  })
+  document.querySelectorAll('[data-final]').forEach(btn => btn.onclick = async () => {
+    try {
+      const data = await api(`/api/rooms/${roomCode}/final`, { method:'POST', body: { venueId: btn.dataset.final }, code: roomCode })
+      room = data.room; renderRoom(); toast('地点已定 🎉')
+    } catch (e) { toast(e.message) }
+  })
+  const finalTimeBtn = $('#f-go')
+  if (finalTimeBtn) finalTimeBtn.onclick = async () => {
+    try {
+      const data = await api(`/api/rooms/${roomCode}/final`, { method:'POST',
+        body: { date: $('#f-date').value, time: $('#f-time').value }, code: roomCode })
+      room = data.room; renderRoom(); toast('时间已定 🎉')
+    } catch (e) { toast(e.message) }
+  }
+  const nominateBtn = $('#n-go')
+  if (nominateBtn) nominateBtn.onclick = async () => {
+    const err = $('#n-err'); err.style.display = 'none'
+    if (!picked) { err.textContent = '请先在地图上点一下选位置'; err.style.display='block'; return }
+    try {
+      const data = await api(`/api/rooms/${roomCode}/nominate`, { method:'POST',
+        body: { name: $('#n-name').value.trim(), latitude: picked.latitude, longitude: picked.longitude }, code: roomCode })
+      room = data.room; picked = null; renderRoom(); toast('地点已添加')
+    } catch (e) { err.textContent = e.message; err.style.display='block' }
+  }
+  document.querySelectorAll('[data-attendance]').forEach(btn => btn.onclick = async () => {
+    try {
+      const data = await api(`/api/rooms/${roomCode}/attendance`, { method:'POST', body: { status: btn.dataset.attendance }, code: roomCode })
+      room = data.room; renderRoom(); toast('已确认')
+    } catch (e) { toast(e.message) }
+  })
+  document.querySelectorAll('[data-remove-nomination]').forEach(btn => btn.onclick = async () => {
+    if (!confirm('删除这个手动添加的地点？')) return
+    try {
+      const data = await api(`/api/rooms/${roomCode}/remove-nomination`, { method:'POST', body: { venueId: btn.dataset.removeNomination }, code: roomCode })
+      room = data.room; renderRoom(); toast('已删除')
+    } catch (e) { toast(e.message) }
+  })
+  const repeatBtn = $('#repeat-go')
+  if (repeatBtn) repeatBtn.onclick = async () => {
+    try {
+      repeatBtn.disabled = true; repeatBtn.textContent = '创建中…'
+      const data = await api('/api/rooms', { method:'POST', body: {
+        title: room.title, category: room.category, candidateDates: [todayStr(1)],
+        durationHours: room.durationHours, expectedCount: room.expectedCount || 0, preferenceText: room.preferenceText || '' } })
+      store.set(data.code, { ownerToken: data.ownerToken, title: data.room.title })
+      toast('新聚会已创建，日期记得改')
+      location.hash = '#r=' + data.code
+    } catch (e) { toast(e.message); repeatBtn.disabled = false }
+  }
+  const endBtn = $('#end-go')
+  if (endBtn) endBtn.onclick = async () => {
+    if (!confirm('结束这个聚会？结束后不能再加入、修改、投票，方案保留查看。')) return
+    try {
+      const data = await api(`/api/rooms/${roomCode}/end`, { method:'POST', body: {}, code: roomCode })
+      room = data.room; renderRoom(); toast('聚会已结束')
+    } catch (e) { toast(e.message) }
+  }
+  const leaveBtn = $('#leave-go')
+  if (leaveBtn) leaveBtn.onclick = async () => {
+    if (!confirm('退出这个聚会？你的位置信息会被删除。')) return
+    try {
+      await api(`/api/rooms/${roomCode}/leave`, { method:'POST', body: {}, code: roomCode })
+      const all = store.all(); delete all[roomCode]; localStorage.setItem('meetup_rooms', JSON.stringify(all))
+      toast('已退出'); location.hash = ''
+    } catch (e) { toast(e.message) }
+  }
+  const deleteBtn = $('#delete-go')
+  if (deleteBtn) deleteBtn.onclick = async () => {
+    if (!confirm('删除整个聚会？所有成员数据一起删除，不能恢复。')) return
+    try {
+      await api(`/api/rooms/${roomCode}/delete`, { method:'POST', body: {}, code: roomCode })
+      const all = store.all(); delete all[roomCode]; localStorage.setItem('meetup_rooms', JSON.stringify(all))
+      toast('已删除'); location.hash = ''
+    } catch (e) { toast(e.message) }
+  }
+}
+
+function startPolling() {
+  stopPolling()
+  pollTimer = setInterval(async () => {
+    if (!roomCode || document.hidden) return
+    // 正在输入时不刷新，避免打断
+    const tag = document.activeElement && document.activeElement.tagName
+    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return
+    try {
+      const data = await api('/api/rooms/' + roomCode, { code: roomCode })
+      const before = JSON.stringify(room)
+      room = data.room
+      if (JSON.stringify(room) !== before) renderRoom()
+    } catch { /* 网络抖动忽略，下轮再试 */ }
+  }, 6000)
+}
+
+function route() {
+  const m = location.hash.match(/#r=([A-Za-z0-9]{6})/)
+  picked = null; room = null
+  if (m) { loadRoom(m[1].toUpperCase(), true).then(startPolling) }
+  else renderHome()
+}
+window.addEventListener('hashchange', route)
+route()
+</script>
+</body>
+</html>

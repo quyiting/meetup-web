@@ -1,0 +1,17 @@
+{
+  "name": "meetup-web",
+  "version": "1.0.0",
+  "description": "约在哪 Where to Meet 网页版：朋友填位置和时间，推荐对所有人公平的聚会地点",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "wrangler": "^4.176.2"
+  }
+}
