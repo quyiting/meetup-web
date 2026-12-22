@@ -349,7 +349,7 @@ function renderHome() {
       const data = await api('/api/rooms', { method:'POST', body: {
         title: $('#c-title').value.trim(), category: cat, candidateDates: dates,
         durationHours: Number($('#c-dur').value), expectedCount: Number($('#c-count').value) || 0, preferenceText: $('#c-pref').value.trim(), retentionHours: Number($('#c-retention').value) } })
-      store.set(data.code, { ownerToken: data.ownerToken, title: data.room.title })
+      store.set(data.code, { ownerToken: data.ownerToken, title: data.room.title, ...(session.token ? { fromAccount: true } : {}) })
       location.hash = '#r=' + data.code
     } catch (e) { err.textContent = e.message; err.style.display='block'; $('#c-go').disabled=false; $('#c-go').textContent='创建聚会，拿分享链接' }
   }
@@ -409,7 +409,7 @@ async function loadRoom(code, first=false) {
   try {
     const data = await api('/api/rooms/' + code, { code })
     room = data.room
-    store.set(code, { title: room.title })
+    store.set(code, { title: room.title, ...(session.token ? { fromAccount: true } : {}) })
     renderRoom(first)
   } catch (e) {
     stopPolling(); renderTop(true)
@@ -717,7 +717,7 @@ function bindRoom(shareUrl) {
         room = data.room; picked = null; renderRoom(); toast('已保存，推荐需要重新生成')
       } else {
         const data = await api(`/api/rooms/${roomCode}/join`, { method:'POST', body: payload, code: roomCode })
-        store.set(roomCode, { memberToken: data.memberToken, title: room.title })
+        store.set(roomCode, { memberToken: data.memberToken, title: room.title, ...(session.token ? { fromAccount: true } : {}) })
         room = data.room; picked = null; renderRoom(); toast(data.autoRecommended ? '加入成功，推荐已自动生成 🎉' : '加入成功 🎉')
         startPolling()
       }
@@ -817,7 +817,7 @@ function bindRoom(shareUrl) {
       const data = await api('/api/rooms', { method:'POST', body: {
         title: room.title, category: room.category, candidateDates: [todayStr(1)],
         durationHours: room.durationHours, expectedCount: room.expectedCount || 0, preferenceText: room.preferenceText || '' } })
-      store.set(data.code, { ownerToken: data.ownerToken, title: data.room.title })
+      store.set(data.code, { ownerToken: data.ownerToken, title: data.room.title, ...(session.token ? { fromAccount: true } : {}) })
       toast('新聚会已创建，日期记得改')
       location.hash = '#r=' + data.code
     } catch (e) { toast(e.message); repeatBtn.disabled = false }
