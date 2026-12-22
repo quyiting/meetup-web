@@ -178,7 +178,8 @@ function toast(msg) { const t = $('#toast'); t.textContent = msg; t.style.displa
 const store = {
   all() { try { return JSON.parse(localStorage.getItem('meetup_rooms') || '{}') } catch { return {} } },
   get(code) { return this.all()[code] || {} },
-  set(code, patch) { const a = this.all(); a[code] = { ...a[code], ...patch }; localStorage.setItem('meetup_rooms', JSON.stringify(a)) }
+  set(code, patch) { const a = this.all(); a[code] = { ...a[code], ...patch }; localStorage.setItem('meetup_rooms', JSON.stringify(a)) },
+  remove(code) { const a = this.all(); delete a[code]; localStorage.setItem('meetup_rooms', JSON.stringify(a)) }
 }
 
 const session = {
@@ -250,7 +251,10 @@ function openAuth(tab = 'login') {
       if (data.user.displayName) profile.set({ name: data.user.displayName, avatarEmoji: data.user.avatarEmoji, avatarColor: data.user.avatarColor })
       // 把这台设备已有的聚会身份绑到账号
       const rooms = Object.entries(store.all()).map(([code, v]) => ({ code, memberToken: v.memberToken || '', ownerToken: v.ownerToken || '' }))
-      if (rooms.length) await api('/api/auth/link', { method: 'POST', body: { rooms } }).catch(() => {})
+      if (rooms.length) {
+        await api('/api/auth/link', { method: 'POST', body: { rooms } }).catch(() => {})
+        rooms.forEach(r => store.set(r.code, { fromAccount: true }))
+      }
       root.innerHTML = ''
       toast('登录成功 🎉')
       route()
@@ -270,19 +274,28 @@ function openAccount() {
   $('#auth-mask').onclick = (e) => { if (e.target.id === 'auth-mask') root.innerHTML = '' }
   $('#auth-cancel').onclick = () => root.innerHTML = ''
   $('#auth-logout').onclick = async () => {
+    // 先问服务器哪些是账号的聚会，退出后从本机列表移除（游客时建的保留）
+    try {
+      const data = await api('/api/auth/my-rooms')
+      ;(data.rooms || []).forEach(r => store.remove(r.code))
+    } catch {}
+    Object.entries(store.all()).forEach(([code, v]) => { if (v.fromAccount) store.remove(code) })
     await api('/api/auth/logout', { method: 'POST', body: {} }).catch(() => {})
-    session.clear(); root.innerHTML = ''; toast('已退出登录'); route()
+    session.clear()
+    localStorage.removeItem('meetup_profile')
+    root.innerHTML = ''; toast('已退出登录，账号聚会已从本机隐藏'); route()
   }
 }
 function renderHome() {
   renderTop(false)
   stopPolling()
+  if (!session.token) Object.entries(store.all()).forEach(([code, v]) => { if (v.fromAccount) store.remove(code) })
   let mine = Object.entries(store.all()).reverse()
   if (session.token) {
     api('/api/auth/my-rooms').then(data => {
       const known = new Set(mine.map(([c]) => c))
       const extra = (data.rooms || []).filter(r => !known.has(r.code))
-      extra.forEach(r => store.set(r.code, { title: r.title }))
+      extra.forEach(r => store.set(r.code, { title: r.title, fromAccount: true }))
       if (extra.length && !location.hash) renderHome()
     }).catch(() => {})
   }
@@ -323,7 +336,8 @@ function renderHome() {
       <div class="chips" id="home-filter" style="margin-bottom:6px">${[['all','全部'],['todo','待填写'],['negotiating','协商中'],['confirmed','已确定'],['ended','已结束']].map(([k,v],i)=>`<span class="chip ${i===0?'on':''}" data-v="${k}">${v}</span>`).join('')}</div>
       <div id="my-rooms">${mine.map(([code,v])=>`
       <div class="room-link" data-code="${code}"><span>${esc(v.title || '聚会')} <span class="hint">· ${code}</span> <span class="tag room-status">…</span></span><span>›</span></div>`).join('')}</div>
-      <p class="hint" id="my-rooms-empty" style="display:none">这个状态下没有聚会。</p></div>` : ''}
+      <p class="hint" id="my-rooms-empty" style="display:none">这个状态下没有聚会。</p>
+      <button class="btn small ghost" id="clear-local" style="margin-top:12px">清除本机记录</button></div>` : ''}
     <p class="hint" style="text-align:center">地点数据来自高德/OpenStreetMap；房间 30 天后过期，位置只用于本次推荐。</p>`
   let cat = 'food'
   $('#c-cat').onclick = (e) => { const chip = e.target.closest('.chip'); if (!chip) return; cat = chip.dataset.v; [...$('#c-cat').children].forEach(c=>c.classList.toggle('on', c===chip)) }
@@ -345,6 +359,11 @@ function renderHome() {
     location.hash = '#r=' + code
   }
   document.querySelectorAll('.room-link').forEach(el => el.onclick = () => location.hash = '#r=' + el.dataset.code)
+  const cl = $('#clear-local'); if (cl) cl.onclick = () => {
+    if (!confirm('清除这台设备上的聚会列表和昵称头像？账号里的聚会不受影响，登录后会重新同步。')) return
+    localStorage.removeItem('meetup_rooms'); localStorage.removeItem('meetup_profile')
+    toast('本机记录已清除'); renderHome()
+  }
   // 拉每个房间状态做筛选（待填写=我还没填时间；已确定=方案齐全）
   if (mine.length) {
     const statusOf = (room) => {
